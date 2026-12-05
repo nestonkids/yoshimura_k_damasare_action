@@ -21,8 +21,14 @@ h1 {
 
 /* ゲーム画面 */
 canvas {
-  width: 100%;
-  max-width: 640px;
+  /* 画面の大きさに合わせて大きく表示(たて・よこどちらもはみ出さない) */
+  display: block;
+  margin: 0 auto;
+  width: min(100%, calc((100vh - 270px) * 16 / 9));
+  min-width: 320px;
+  max-width: 1280px;
+  height: auto;
+  aspect-ratio: 16 / 9;
   background: #8fd3ff;
   border: 3px solid #fff;
   touch-action: none;
