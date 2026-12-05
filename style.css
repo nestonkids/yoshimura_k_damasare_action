@@ -28,18 +28,50 @@ canvas {
   touch-action: none;
 }
 
-/* タッチ操作ボタン */
+/* タッチ操作ボタン(親指で押しやすい大きさ。左に移動、右にジャンプ) */
 #touchButtons {
-  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 640px;
+  margin: 10px auto 0;
+  padding: 0 4px;
+  box-sizing: border-box;
+}
+
+.moveButtons {
+  display: flex;
+  gap: 12px;
 }
 
 #touchButtons button {
-  width: 90px;
-  height: 50px;
-  margin: 0 4px;
-  font-size: 18px;
-  border-radius: 10px;
+  min-width: 96px;
+  height: 84px;
+  font-size: 30px;
+  font-weight: bold;
+  color: #fff;
   border: none;
-  background: #ffb347;
+  border-radius: 20px;
+  background: #ff9f2e;
+  box-shadow: 0 6px 0 #b86a00;
+  /* 押したときに文字選択・拡大・長押しメニューが出ないようにする */
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+#btnJump {
+  min-width: 140px;
+  font-size: 24px;
+  background: #ff5d8f;
+  box-shadow: 0 6px 0 #b3254f;
+}
+
+/* 押している間はボタンがへこむ */
+#touchButtons button:active,
+#touchButtons button.pressed {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
 }

@@ -59,14 +59,19 @@ function setupTouchButton(id, keyName) {
   const press = function (e) {
     e.preventDefault();
     keys[keyName] = true;
+    button.classList.add("pressed");
     if (state !== "playing" && stateTimer > 40) resetGame();
   };
   const release = function (e) {
     e.preventDefault();
     keys[keyName] = false;
+    button.classList.remove("pressed");
   };
   button.addEventListener("touchstart", press);
   button.addEventListener("touchend", release);
+  button.addEventListener("touchcancel", release);
+  // ボタンを長押ししたときの長押しメニューを出さない
+  button.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   button.addEventListener("mousedown", press);
   button.addEventListener("mouseup", release);
   button.addEventListener("mouseleave", release);
