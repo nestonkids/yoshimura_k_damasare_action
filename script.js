@@ -76,8 +76,53 @@ function setupTouchButton(id, keyName) {
   button.addEventListener("mouseup", release);
   button.addEventListener("mouseleave", release);
 }
-setupTouchButton("btnLeft", "left");
-setupTouchButton("btnRight", "right");
+
+// 丸いスティック: つまみを左右にたおすと、その方向にうごく
+const stick = document.getElementById("stick");
+const stickKnob = document.getElementById("stickKnob");
+const STICK_MAX = 40;        // つまみが動ける半径(px)
+const STICK_DEAD_ZONE = 14;  // これより小さいたおし方は「うごかない」あつかい
+
+function moveStick(e) {
+  const rect = stick.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  let dx = e.clientX - centerX;
+  let dy = e.clientY - centerY;
+
+  // つまみが外にはみ出さないよう、半径でおさえる
+  const distance = Math.sqrt(dx * dx + dy * dy);
+  if (distance > STICK_MAX) {
+    dx = dx / distance * STICK_MAX;
+    dy = dy / distance * STICK_MAX;
+  }
+  stickKnob.style.transform = "translate(" + dx + "px," + dy + "px)";
+
+  // 左右にたおした方向をキー入力として扱う
+  keys.left = dx < -STICK_DEAD_ZONE;
+  keys.right = dx > STICK_DEAD_ZONE;
+
+  // やられたあとにスティックを触ったらリトライ
+  if (state !== "playing" && stateTimer > 40) resetGame();
+}
+
+function releaseStick() {
+  stickKnob.style.transform = "translate(0px,0px)";
+  keys.left = false;
+  keys.right = false;
+}
+
+stick.addEventListener("pointerdown", function (e) {
+  e.preventDefault();
+  stick.setPointerCapture(e.pointerId);
+  moveStick(e);
+});
+stick.addEventListener("pointermove", function (e) {
+  if (stick.hasPointerCapture(e.pointerId)) moveStick(e);
+});
+stick.addEventListener("pointerup", releaseStick);
+stick.addEventListener("pointercancel", releaseStick);
+stick.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 setupTouchButton("btnJump", "jump");
 
 // ----- ステージを作る -----
