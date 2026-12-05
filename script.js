@@ -11,7 +11,8 @@ const TILE = 40;           // 地面1マスの横幅
 const GRAVITY = 0.55;
 const MOVE_SPEED = 3.2;
 const JUMP_POWER = 11;
-const WORLD_WIDTH = 2200;
+let worldWidth = 2200;   // いまのステージの長さ
+const LAST_STAGE = 2;    // ステージの数
 
 // ----- ゲームの状態 -----
 let player;
@@ -20,7 +21,8 @@ let hazards;     // あたると死ぬもの(トゲ・敵)
 let flags;       // ゴール(本物とにせもの)
 let cameraX = 0;
 let deathCount = 0;
-let state = "playing";   // playing / dead / clear
+let currentStage = 1;   // いま遊んでいるステージ(1 or 2)
+let state = "playing";   // playing / dead / stageClear / clear
 let stateTimer = 0;
 let deathMessage = "";
 
@@ -42,9 +44,7 @@ window.addEventListener("keydown", function (e) {
   if (e.key === "ArrowUp" || e.key === "w" || e.key === "W" || e.key === " ") keys.jump = true;
 
   // やられたあと(少し待ってから)キーを押すとリトライ
-  if (state !== "playing" && stateTimer > 40) {
-    resetGame();
-  }
+  retryIfNeeded();
 });
 
 window.addEventListener("keyup", function (e) {
@@ -60,7 +60,7 @@ function setupTouchButton(id, keyName) {
     e.preventDefault();
     keys[keyName] = true;
     button.classList.add("pressed");
-    if (state !== "playing" && stateTimer > 40) resetGame();
+    retryIfNeeded();
   };
   const release = function (e) {
     e.preventDefault();
@@ -103,7 +103,7 @@ function moveStick(e) {
   keys.right = dx > STICK_DEAD_ZONE;
 
   // やられたあとにスティックを触ったらリトライ
-  if (state !== "playing" && stateTimer > 40) resetGame();
+  retryIfNeeded();
 }
 
 function releaseStick() {
@@ -138,6 +138,7 @@ function addGround(fromX, toX, options) {
       visible: true,
       vanishAt: options && options.vanishAt ? options.vanishAt : null,
       crumble: options && options.crumble ? true : false,
+      crumbleTime: options && options.crumbleTime ? options.crumbleTime : 12,
       timer: 0,
       falling: false,
       vy: 0,
@@ -157,25 +158,57 @@ function addHiddenBlock(x, y, w, h) {
 }
 
 // 上から落ちてくるトゲ(プレイヤーが近づくと落ちる)
-function addFallingSpike(x, triggerDistance) {
+// speed = 落ちる速さ(大きいほどはやい)
+function addFallingSpike(x, triggerDistance, speed) {
   hazards.push({
     kind: "spike", x: x, y: -50, w: 30, h: 30,
-    vx: 0, vy: 0, active: false, triggerDistance: triggerDistance
+    vx: 0, vy: 0, active: false, triggerDistance: triggerDistance,
+    speed: speed || 11
   });
 }
 
 // 近づくと急に走ってくる敵
-function addSneakyEnemy(x, triggerDistance) {
+// speed = 走る速さ
+function addSneakyEnemy(x, triggerDistance, speed) {
   hazards.push({
     kind: "enemy", x: x, y: GROUND_Y - 30, w: 30, h: 30,
-    vx: 0, vy: 0, active: false, triggerDistance: triggerDistance
+    vx: 0, vy: 0, active: false, triggerDistance: triggerDistance,
+    speed: speed || 6
   });
 }
 
+// 通りすぎたあとに、うしろから追いかけてくる敵
+// afterX = プレイヤーがこの場所を超えると走りだす / disappearX = ここまで来たら消える
+function addChaserEnemy(x, afterX, speed, disappearX) {
+  hazards.push({
+    kind: "enemy", x: x, y: GROUND_Y - 30, w: 30, h: 30,
+    vx: 0, vy: 0, active: false, triggerDistance: 0,
+    afterX: afterX, speed: -speed, disappearX: disappearX, gone: false
+  });
+}
+
+// 見た目はふつうのハテナブロック。下からたたくと、上からトゲが落ちてくる
+function addTrapBlock(x, y) {
+  solids.push({
+    x: x, y: y, w: 40, h: 40,
+    kind: "trap", visible: true, used: false,
+    vanishAt: null, crumble: false, timer: 0,
+    falling: false, vy: 0, gone: false
+  });
+}
+
+// いまのステージを作る
 function buildLevel() {
   solids = [];
   hazards = [];
   flags = [];
+  if (currentStage === 1) buildStage1();
+  else buildStage2();
+}
+
+// ===== ステージ1: ふつうの草原 =====
+function buildStage1() {
+  worldWidth = 2200;
 
   // ---- エリア1: 最初の道 ----
   addGround(0, 520);
@@ -208,6 +241,57 @@ function buildLevel() {
   flags.push({ x: 2090, y: GROUND_Y - 80, w: 30, h: 80, fake: false });
 }
 
+// ===== ステージ2: 地獄ステージ(さっきよりひどい!) =====
+function buildStage2() {
+  worldWidth = 2300;
+
+  // ---- エリア1: はやすぎるトゲ ----
+  addGround(0, 360);
+  addFallingSpike(250, 90, 14);        // 急いで走ると間にあわない
+
+  // ---- エリア2: かくれブロックつきの穴 ----
+  addHiddenBlock(385, 190, 40, 40);
+
+  // ---- エリア3: 着地した瞬間に消える地面 ----
+  addGround(440, 520, { vanishAt: 480 });
+
+  // ---- エリア4: 追いかけてくる敵 ----
+  addGround(520, 1260);
+  addChaserEnemy(640, 700, 5.5, 760);  // 通りすぎるとうしろから来る
+
+  // ---- エリア5: 連続トゲ ----
+  addFallingSpike(820, 80, 13);
+  addFallingSpike(880, 80, 13);
+  addFallingSpike(940, 80, 13);
+
+  // ---- エリア6: おいしそうなハテナブロック ----
+  addTrapBlock(1060, 190);
+
+  // にせものゴール1(さわるとアウト)
+  flags.push({ x: 1190, y: GROUND_Y - 80, w: 30, h: 80, fake: true });
+
+  // ---- エリア7: 走りつづけないと落ちる床 ----
+  addGround(1340, 1640, { crumble: true, crumbleTime: 9 });
+
+  // ---- エリア8: 前から突進してくる敵とトゲ ----
+  addGround(1640, 1800);
+  addFallingSpike(1690, 70, 14);
+  addSneakyEnemy(1760, 240, 9);
+
+  // ---- エリア9: 消える地面 ----
+  addGround(1800, 1900, { vanishAt: 1840 });
+  addGround(1900, 2200);
+
+  // にせものゴール2
+  flags.push({ x: 1990, y: GROUND_Y - 80, w: 30, h: 80, fake: true });
+
+  // 見えない壁(ふわふわ浮かないと越えられない)
+  addHiddenBlock(2080, 210, 40, 90);
+
+  // ほんもののゴール
+  flags.push({ x: 2160, y: GROUND_Y - 80, w: 30, h: 80, fake: false });
+}
+
 function resetGame() {
   player = {
     x: 60, y: GROUND_Y - 30, w: 28, h: 30,
@@ -218,6 +302,20 @@ function resetGame() {
   state = "playing";
   stateTimer = 0;
   buildLevel();
+}
+
+// やられた/クリアしたあと(少し待ってから)キーを押すとリトライ
+function retryIfNeeded() {
+  if (stateTimer <= 40) return;
+  if (state === "dead") {
+    // やられたら、いまのステージの最初から
+    resetGame();
+  } else if (state === "clear") {
+    // ワールドクリア後は、ステージ1からもういちど
+    currentStage = 1;
+    deathCount = 0;
+    resetGame();
+  }
 }
 
 // ----- 判定用の便利関数 -----
@@ -256,6 +354,14 @@ function update() {
     return;
   }
   if (state === "clear") return;
+  if (state === "stageClear") {
+    // 少し待ってから次のステージへ
+    if (stateTimer > 110) {
+      currentStage++;
+      resetGame();
+    }
+    return;
+  }
 
   // --- 横の移動 ---
   player.vx = 0;
@@ -306,6 +412,14 @@ function update() {
       player.y = s.y + s.h;
       player.vy = 0;
       if (s.kind === "hidden") s.visible = true;
+      // ワナのハテナブロック: たたいたらトゲが落ちてくる
+      if (s.kind === "trap" && !s.used) {
+        s.used = true;
+        hazards.push({
+          kind: "spike", x: s.x + 5, y: s.y + s.h - 2, w: 30, h: 30,
+          vx: 0, vy: 12, active: true, triggerDistance: 0, speed: 12
+        });
+      }
     }
   }
 
@@ -320,7 +434,7 @@ function update() {
     // くずれる床
     if (s.timer > 0) {
       s.timer++;
-      if (s.timer > 12) s.falling = true;
+      if (s.timer > s.crumbleTime) s.falling = true;
     }
     if (s.falling) {
       s.vy += 0.8;
@@ -330,14 +444,27 @@ function update() {
 
   // --- トゲ・敵のしかけ ---
   for (const h of hazards) {
+    if (h.gone) continue;
     const distance = h.x - player.x;
 
-    if (!h.active && distance < h.triggerDistance && distance > -40) {
+    if (h.afterX !== undefined) {
+      // 通りすぎたあとに追いかけてくる敵
+      if (!h.active && player.x > h.afterX) {
+        h.active = true;
+        h.vx = -h.speed;   // 右(プレイヤーのほう)へ走る
+      }
+    } else if (!h.active && distance < h.triggerDistance && distance > -40) {
       h.active = true;
-      if (h.kind === "spike") h.vy = 11;
-      if (h.kind === "enemy") h.vx = -6;
+      if (h.kind === "spike") h.vy = h.speed;
+      if (h.kind === "enemy") h.vx = -h.speed;
     }
     h.x += h.vx;
+
+    // 追いかけ敵は、決まった場所まで来たら消える
+    if (h.disappearX !== undefined && h.x > h.disappearX) {
+      h.gone = true;
+      continue;
+    }
     h.y += h.vy;
 
     // 落ちたトゲが地面に刺さったら止まる
@@ -355,15 +482,16 @@ function update() {
     if (f.fake) {
       killPlayer("にせものでした!");
     } else {
-      state = "clear";
       stateTimer = 0;
+      // 最後のステージならワールドクリア、そうでなければ次のステージへ
+      state = currentStage >= LAST_STAGE ? "clear" : "stageClear";
     }
   }
 
   // --- カメラ ---
   cameraX = player.x - 200;
   if (cameraX < 0) cameraX = 0;
-  if (cameraX > WORLD_WIDTH - canvas.width) cameraX = WORLD_WIDTH - canvas.width;
+  if (cameraX > worldWidth - canvas.width) cameraX = worldWidth - canvas.width;
 }
 
 // ----- 描画 -----
@@ -758,7 +886,8 @@ function drawSolids() {
     if (!s.visible) continue;
     const x = s.x - cameraX;
     if (s.kind === "ground") {
-      drawGroundTile(x, s.y, s.w, s.h, Math.floor(s.x / TILE) + 1);
+      if (currentStage === 2) drawHellTile(x, s.y, s.w, s.h, Math.floor(s.x / TILE) + 1);
+      else drawGroundTile(x, s.y, s.w, s.h, Math.floor(s.x / TILE) + 1);
     } else {
       // あらわれたブロック
       drawQuestionBlock(x, s.y, s.w, s.h);
@@ -768,6 +897,7 @@ function drawSolids() {
 
 function drawHazards() {
   for (const h of hazards) {
+    if (h.gone) continue;
     const x = h.x - cameraX;
     if (h.kind === "spike") {
       drawSpike(x, h.y, h.w, h.h, h.vy > 0 || !h.active);
@@ -1029,7 +1159,109 @@ function drawHills(speed, baseY, color) {
   }
 }
 
+// 地獄ステージの地面(黒っぽい岩とマグマのひび)
+function drawHellTile(x, y, w, h, seed) {
+  const rock = ctx.createLinearGradient(0, y, 0, y + h);
+  rock.addColorStop(0, "#5b4452");
+  rock.addColorStop(1, "#1d121b");
+  ctx.fillStyle = rock;
+  ctx.fillRect(x, y, w, h);
+
+  // 岩のつぶつぶ
+  for (let i = 0; i < 4; i++) {
+    const px = x + 4 + pseudoRandom(seed + i) * (w - 8);
+    const py = y + 20 + pseudoRandom(seed + i + 50) * (h - 26);
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(px, py, 4, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // マグマのひび割れ(ゆらゆら光る)
+  const glow = 0.6 + Math.sin(performance.now() / 300 + seed) * 0.25;
+  ctx.strokeStyle = "rgba(255,120,30," + glow + ")";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  const crackX = x + 8 + pseudoRandom(seed * 5) * (w - 16);
+  ctx.moveTo(crackX, y + 12);
+  ctx.lineTo(crackX + 5, y + 24);
+  ctx.lineTo(crackX - 3, y + 34);
+  ctx.lineTo(crackX + 4, y + 48);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+
+  // 上のふち(熱でオレンジに光る)
+  ctx.fillStyle = "#7a6070";
+  ctx.fillRect(x, y, w, 8);
+  ctx.fillStyle = "rgba(255,140,40,0.9)";
+  ctx.fillRect(x, y + 8, w, 2);
+  ctx.fillStyle = "rgba(255,255,255,0.25)";
+  ctx.fillRect(x, y, w, 2);
+}
+
+// マグマの海(穴の下に見える)
+function drawLava() {
+  const top = GROUND_Y + 30;
+  const t = performance.now() / 1000;
+  const lava = ctx.createLinearGradient(0, top, 0, canvas.height);
+  lava.addColorStop(0, "#ffcf40");
+  lava.addColorStop(0.3, "#ff6a1a");
+  lava.addColorStop(1, "#b81c0c");
+  ctx.fillStyle = lava;
+  ctx.beginPath();
+  ctx.moveTo(0, canvas.height);
+  for (let px = 0; px <= canvas.width; px += 10) {
+    ctx.lineTo(px, top + Math.sin(px / 18 + t * 3 + cameraX / 30) * 3);
+  }
+  ctx.lineTo(canvas.width, canvas.height);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// 地獄の背景(赤黒い空・ギザギザの山・火の粉)
+function drawHellBackground() {
+  const t = performance.now() / 1000;
+  const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  sky.addColorStop(0, "#1a0612");
+  sky.addColorStop(0.55, "#6b1420");
+  sky.addColorStop(1, "#ff6a2a");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // 赤い月
+  const moon = ctx.createRadialGradient(520, 70, 8, 520, 70, 70);
+  moon.addColorStop(0, "rgba(255,200,170,1)");
+  moon.addColorStop(0.35, "rgba(255,90,70,0.85)");
+  moon.addColorStop(1, "rgba(255,60,40,0)");
+  ctx.fillStyle = moon;
+  ctx.fillRect(440, 0, 160, 150);
+
+  // 黒っぽい山(とおいほどゆっくり)
+  drawMountains(0.1, GROUND_Y, 160, "#3a1226", null);
+  drawMountains(0.25, GROUND_Y, 100, "#260b1a", null);
+  drawHills(0.5, GROUND_Y + 10, "#190812");
+
+  // マグマ
+  drawLava();
+
+  // 火の粉(下から上へ)
+  for (let i = 0; i < 24; i++) {
+    const baseX = (i * 97 + 31) % canvas.width;
+    const speed = 20 + (i % 5) * 8;
+    const py = canvas.height - ((t * speed + i * 40) % (canvas.height + 20));
+    const px = baseX + Math.sin(t * 2 + i) * 8;
+    ctx.fillStyle = "rgba(255," + (150 + (i % 4) * 25) + ",50,0.8)";
+    ctx.beginPath();
+    ctx.arc(px, py, 1.5 + (i % 3) * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function drawBackground() {
+  if (currentStage === 2) {
+    drawHellBackground();
+    return;
+  }
   // 空(上が濃い青、下がうすい水色)
   const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
   sky.addColorStop(0, "#4aa8ff");
@@ -1075,17 +1307,39 @@ function drawOverlay() {
       ctx.fillText("なにかキーをおしてリトライ", canvas.width / 2, 215);
     }
   }
+  // ステージ1クリア → ステージ2へ
+  if (state === "stageClear") {
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.fillRect(0, 100, canvas.width, 140);
+    ctx.fillStyle = "#ffeb3b";
+    ctx.font = "bold 38px sans-serif";
+    ctx.fillText("ステージ" + currentStage + " クリア!", canvas.width / 2, 155);
+    ctx.fillStyle = "#ff8a5c";
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText("つぎは…地獄ステージ!", canvas.width / 2, 195);
+    ctx.fillStyle = "#fff";
+    ctx.font = "16px sans-serif";
+    ctx.fillText("さっきよりもっとひどいワナがあるよ…", canvas.width / 2, 222);
+  }
+  // 地獄ステージのはじまり
+  if (state === "playing" && currentStage === 2 && stateTimer < 90) {
+    ctx.fillStyle = "rgba(0,0,0," + Math.min(0.55, (90 - stateTimer) / 60) + ")";
+    ctx.fillRect(0, 120, canvas.width, 80);
+    ctx.fillStyle = "rgba(255,120,60," + Math.min(1, (90 - stateTimer) / 30) + ")";
+    ctx.font = "bold 40px sans-serif";
+    ctx.fillText("ステージ2  地獄", canvas.width / 2, 175);
+  }
   if (state === "clear") {
     ctx.fillStyle = "rgba(0,0,0,0.5)";
     ctx.fillRect(0, 100, canvas.width, 140);
     ctx.fillStyle = "#ffeb3b";
     ctx.font = "bold 40px sans-serif";
-    ctx.fillText("ゴール!クリア!", canvas.width / 2, 160);
+    ctx.fillText("ワールドクリア!", canvas.width / 2, 160);
     ctx.fillStyle = "#fff";
     ctx.font = "18px sans-serif";
     ctx.fillText("やられた回数: " + deathCount + " 回", canvas.width / 2, 195);
     if (stateTimer > 40) {
-      ctx.fillText("なにかキーをおすともういちど", canvas.width / 2, 225);
+      ctx.fillText("なにかキーをおすと、さいしょから", canvas.width / 2, 225);
     }
   }
   ctx.textAlign = "left";
@@ -1100,10 +1354,10 @@ function draw() {
   drawHazards();
   drawPlayer();
 
-  // 画面左上に死んだ回数
-  ctx.fillStyle = "#000";
+  // 画面左上にステージと死んだ回数(地獄ステージは白い文字)
+  ctx.fillStyle = currentStage === 2 ? "#fff" : "#000";
   ctx.font = "14px sans-serif";
-  ctx.fillText("やられた回数: " + deathCount, 10, 20);
+  ctx.fillText("ステージ" + currentStage + "   やられた回数: " + deathCount, 10, 20);
 
   drawOverlay();
 }
