@@ -95,12 +95,13 @@ canvas {
   touch-action: manipulation;
 }
 
-#btnJump {
+#touchButtons #btnJump {
   width: 110px;
   min-width: 110px;
   height: 110px;
   border-radius: 50%;
-  font-size: 24px;
+  font-size: 20px;
+  white-space: nowrap;
   background: #ff5d8f;
   box-shadow: 0 6px 0 #b3254f;
 }

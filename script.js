@@ -1109,11 +1109,22 @@ function draw() {
 }
 
 // ----- メインループ -----
-function gameLoop() {
-  update();
+// 画面の更新回数(60Hz/144Hzなど)に関係なく、同じ速さで動くようにする
+let lastTime = performance.now();
+let leftoverTime = 0;
+const FRAME_TIME = 1000 / 60;
+
+function gameLoop(now) {
+  // 前回からの経過時間を、1/60秒ごとの「ゲーム1コマ」に分けて進める
+  leftoverTime += Math.min(now - lastTime, 100);
+  lastTime = now;
+  while (leftoverTime >= FRAME_TIME) {
+    update();
+    leftoverTime -= FRAME_TIME;
+  }
   draw();
   requestAnimationFrame(gameLoop);
 }
 
 resetGame();
-gameLoop();
+requestAnimationFrame(gameLoop);
