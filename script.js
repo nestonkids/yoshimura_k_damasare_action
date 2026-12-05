@@ -80,8 +80,8 @@ function setupTouchButton(id, keyName) {
 // 丸いスティック: つまみを左右にたおすと、その方向にうごく
 const stick = document.getElementById("stick");
 const stickKnob = document.getElementById("stickKnob");
-const STICK_MAX = 40;        // つまみが動ける半径(px)
-const STICK_DEAD_ZONE = 14;  // これより小さいたおし方は「うごかない」あつかい
+const STICK_MAX = 58;        // つまみが動ける半径(px)
+const STICK_DEAD_ZONE = 20;  // これより小さいたおし方は「うごかない」あつかい
 
 function moveStick(e) {
   const rect = stick.getBoundingClientRect();
