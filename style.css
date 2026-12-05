@@ -33,9 +33,9 @@ canvas {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  max-width: 640px;
-  margin: 10px auto 0;
-  padding: 0 4px;
+  width: 100%;              /* 画面いっぱいに広げて、ボタンを左右のはしに置く */
+  margin: 10px 0 0;
+  padding: 0 16px;
   box-sizing: border-box;
 }
 
