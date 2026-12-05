@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>そうすけの冒険</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>そうすけの冒険</h1>
+  <p class="help">←→ / A D:うごく　スペース / ↑ / W:ジャンプ(空中でおしつづけるとかさでふわふわ浮かぶ)やられたら何かキーでリトライ</p>
+
+  <canvas id="gameCanvas" width="640" height="360"></canvas>
+
+  <!-- スマホ・タブレット用のボタン -->
+  <div id="touchButtons">
+    <button id="btnLeft">←</button>
+    <button id="btnRight">→</button>
+    <button id="btnJump">ジャンプ</button>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

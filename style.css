@@ -1,0 +1,45 @@
+/* ページ全体の見た目 */
+body {
+  margin: 0;
+  padding: 10px;
+  background: #222;
+  color: #fff;
+  font-family: sans-serif;
+  text-align: center;
+}
+
+h1 {
+  margin: 6px 0;
+  font-size: 22px;
+}
+
+.help {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  color: #ccc;
+}
+
+/* ゲーム画面 */
+canvas {
+  width: 100%;
+  max-width: 640px;
+  background: #8fd3ff;
+  border: 3px solid #fff;
+  touch-action: none;
+}
+
+/* タッチ操作ボタン */
+#touchButtons {
+  margin-top: 8px;
+}
+
+#touchButtons button {
+  width: 90px;
+  height: 50px;
+  margin: 0 4px;
+  font-size: 18px;
+  border-radius: 10px;
+  border: none;
+  background: #ffb347;
+  user-select: none;
+}
