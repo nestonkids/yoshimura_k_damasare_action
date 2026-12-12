@@ -11,7 +11,10 @@ const codeMessage = document.getElementById("codeMessage");
 codeForm.addEventListener("submit", function (e) {
   e.preventDefault();   // ページが読みこみなおされないようにする
 
-  if (codeInput.value === SECRET_CODE) {
+  // 全角で打っても半角になおし、よけいな空白もとる
+  const typed = codeInput.value.normalize("NFKC").replace(/\s/g, "");
+
+  if (typed === SECRET_CODE) {
     // ステージ2を作りなおして、ゴール直前に移動する
     currentStage = 2;
     resetGame();
