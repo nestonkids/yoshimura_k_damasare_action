@@ -38,9 +38,31 @@ h1 {
 }
 
 #codeInput {
-  width: 130px;
-  padding: 2px 6px;
+  width: 140px;
+  height: 44px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  vertical-align: middle;
   font-size: 16px;   /* 16px未満だと、スマホで勝手に拡大されてしまう */
+}
+
+/* OKボタンは、指で押しやすい大きさにする */
+#codeForm button {
+  width: 80px;
+  height: 44px;
+  margin-left: 8px;
+  vertical-align: middle;
+  font-size: 20px;
+  font-weight: bold;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  background: #2fb457;
+  touch-action: manipulation;   /* 2回タップで画面が拡大されないようにする */
+}
+
+#codeForm button:active {
+  background: #1f7d3c;
 }
 
 /* ゲーム画面 */
@@ -48,7 +70,7 @@ canvas {
   /* 画面の大きさに合わせて大きく表示(たて・よこどちらもはみ出さない) */
   display: block;
   margin: 0 auto;
-  width: min(100%, calc((100vh - 305px) * 16 / 9));
+  width: min(100%, calc((100vh - 325px) * 16 / 9));
   min-width: 320px;
   max-width: 1280px;
   height: auto;
