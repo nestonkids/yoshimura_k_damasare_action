@@ -8,19 +8,33 @@
 </head>
 <body>
   <h1>こうこうこうのぼうけん</h1>
-  <p class="help">←→ / A D:うごく　スペース / ↑ / W:ジャンプ(空中でおしつづけるとかさでふわふわ浮かぶ)　やられたら何かキーでリトライ</p>
+  <p class="help">←→ / A D:うごく　スペース / ↑ / W:ジャンプ(空中でおしつづけるとかさでふわふわ浮かぶ)　やられたら何かキーでリトライ
+    <button id="btnBgm">♪ 音: ON</button>
+  </p>
+
+  <!-- ひみつのコードを打つところ -->
+  <form id="codeForm">
+    <input id="codeInput" type="text" placeholder="コードを入力" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button type="submit">OK</button>
+    <span id="codeMessage"></span>
+  </form>
 
   <canvas id="gameCanvas" width="640" height="360"></canvas>
 
   <!-- スマホ・タブレット用のボタン -->
   <div id="touchButtons">
-    <!-- 丸いスティック(左右に倒すとうごく) -->
-    <div id="stick">
-      <div id="stickKnob"></div>
+    <!-- 左右の移動ボタン -->
+    <div id="moveButtons">
+      <button id="btnLeft">◀</button>
+      <button id="btnRight">▶</button>
     </div>
     <button id="btnJump">ジャンプ</button>
   </div>
 
+  <script src="enemy.js"></script>
   <script src="script.js"></script>
+  <script src="bgm.js"></script>
+  <script src="sfx.js"></script>
+  <script src="cheat.js"></script>
 </body>
 </html>

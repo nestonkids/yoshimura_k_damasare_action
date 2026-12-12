@@ -36,6 +36,9 @@ const messages = [
 const keys = { left: false, right: false, jump: false };
 
 window.addEventListener("keydown", function (e) {
+  // コード入力欄に文字を打っているときは、ゲームを動かさない
+  if (e.target.tagName === "INPUT") return;
+
   if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) {
     e.preventDefault();
   }
@@ -77,53 +80,43 @@ function setupTouchButton(id, keyName) {
   button.addEventListener("mouseleave", release);
 }
 
-// 丸いスティック: つまみを左右にたおすと、その方向にうごく
-const stick = document.getElementById("stick");
-const stickKnob = document.getElementById("stickKnob");
-const STICK_MAX = 58;        // つまみが動ける半径(px)
-const STICK_DEAD_ZONE = 20;  // これより小さいたおし方は「うごかない」あつかい
-
-function moveStick(e) {
-  const rect = stick.getBoundingClientRect();
-  const centerX = rect.left + rect.width / 2;
-  const centerY = rect.top + rect.height / 2;
-  let dx = e.clientX - centerX;
-  let dy = e.clientY - centerY;
-
-  // つまみが外にはみ出さないよう、半径でおさえる
-  const distance = Math.sqrt(dx * dx + dy * dy);
-  if (distance > STICK_MAX) {
-    dx = dx / distance * STICK_MAX;
-    dy = dy / distance * STICK_MAX;
-  }
-  stickKnob.style.transform = "translate(" + dx + "px," + dy + "px)";
-
-  // 左右にたおした方向をキー入力として扱う
-  keys.left = dx < -STICK_DEAD_ZONE;
-  keys.right = dx > STICK_DEAD_ZONE;
-
-  // やられたあとにスティックを触ったらリトライ
-  retryIfNeeded();
-}
-
-function releaseStick() {
-  stickKnob.style.transform = "translate(0px,0px)";
-  keys.left = false;
-  keys.right = false;
-}
-
-stick.addEventListener("pointerdown", function (e) {
-  e.preventDefault();
-  stick.setPointerCapture(e.pointerId);
-  moveStick(e);
-});
-stick.addEventListener("pointermove", function (e) {
-  if (stick.hasPointerCapture(e.pointerId)) moveStick(e);
-});
-stick.addEventListener("pointerup", releaseStick);
-stick.addEventListener("pointercancel", releaseStick);
-stick.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+// ジャンプボタン
 setupTouchButton("btnJump", "jump");
+
+// 左右の移動ボタン: 指をはなさずに、すべらせて左右を切りかえられる
+const moveButtons = document.getElementById("moveButtons");
+const btnLeft = document.getElementById("btnLeft");
+const btnRight = document.getElementById("btnRight");
+
+// 左右の状態を変えて、ボタンの見た目(へこみ)も合わせる
+function setMove(left, right) {
+  keys.left = left;
+  keys.right = right;
+  btnLeft.classList.toggle("pressed", left);
+  btnRight.classList.toggle("pressed", right);
+}
+
+// 指が、2つのボタンのまん中より左か右かで、うごく方向を決める
+function slideMove(e) {
+  const rect = moveButtons.getBoundingClientRect();
+  const isLeft = e.clientX < rect.left + rect.width / 2;
+  setMove(isLeft, !isLeft);
+}
+
+moveButtons.addEventListener("pointerdown", function (e) {
+  e.preventDefault();
+  // 指がボタンの外に出ても、追いかけられるようにする
+  moveButtons.setPointerCapture(e.pointerId);
+  slideMove(e);
+  retryIfNeeded();
+});
+moveButtons.addEventListener("pointermove", function (e) {
+  if (moveButtons.hasPointerCapture(e.pointerId)) slideMove(e);
+});
+moveButtons.addEventListener("pointerup", function () { setMove(false, false); });
+moveButtons.addEventListener("pointercancel", function () { setMove(false, false); });
+// 長押ししたときの長押しメニューを出さない
+moveButtons.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
 // ----- ステージを作る -----
 
@@ -335,6 +328,7 @@ function isSolid(s) {
 function killPlayer(reason) {
   if (state !== "playing") return;
   state = "dead";
+  playDeathSound();
   stateTimer = 0;
   deathCount++;
   deathMessage = reason || messages[Math.floor(Math.random() * messages.length)];
@@ -382,6 +376,7 @@ function update() {
   // --- ジャンプと落下 ---
   if (keys.jump && player.onGround) {
     player.vy = -JUMP_POWER;
+    playJumpSound();
     player.onGround = false;
   }
   player.vy += GRAVITY;
@@ -483,6 +478,7 @@ function update() {
       killPlayer("にせものでした!");
     } else {
       stateTimer = 0;
+      playClearSound();
       // 最後のステージならワールドクリア、そうでなければ次のステージへ
       state = currentStage >= LAST_STAGE ? "clear" : "stageClear";
     }
@@ -902,11 +898,8 @@ function drawHazards() {
     if (h.kind === "spike") {
       drawSpike(x, h.y, h.w, h.h, h.vy > 0 || !h.active);
     } else {
-      // 敵(ふだんはニコニコ、近づくとおこって突進)
-      const ecx = x + 15;
-      const ecy = h.y + 15;
-      const et = performance.now() / 1000;
-      const angry = h.active;
+      // 敵(ふだんはかわいい、襲ってくるときは邪悪。絵は enemy.js)
+      const ecx = x + h.w / 2;
 
       // かげ
       ctx.fillStyle = "rgba(0,0,0,0.2)";
@@ -914,88 +907,15 @@ function drawHazards() {
       ctx.ellipse(ecx, GROUND_Y + 2, 14, 3, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // あし(走ると交互に動く)
-      const legSwing = angry ? Math.sin(et * 30) * 4 : 0;
-      ctx.fillStyle = "#4b1d8a";
-      ctx.beginPath();
-      ctx.ellipse(ecx - 8 + legSwing, h.y + 29, 6, 3.5, 0, 0, Math.PI * 2);
-      ctx.ellipse(ecx + 8 - legSwing, h.y + 29, 6, 3.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 頭のトゲ(おこるとトゲが出る)
-      if (angry) {
-        ctx.fillStyle = "#ffd54f";
-        for (let i = -2; i <= 2; i++) {
-          ctx.beginPath();
-          ctx.moveTo(ecx + i * 6 - 3, h.y + 3);
-          ctx.lineTo(ecx + i * 6, h.y - 6 + Math.abs(i));
-          ctx.lineTo(ecx + i * 6 + 3, h.y + 3);
-          ctx.fill();
-        }
+      if (h.active) {
+        // 変身しはじめた時刻をおぼえて、0.25秒かけて大きくなる
+        if (!h.angryStart) h.angryStart = performance.now();
+        const grow = Math.min(1, (performance.now() - h.angryStart) / 250);
+        drawEvilEnemy(ecx, h.y + h.h, grow);
       } else {
-        // ふだんは小さなアホ毛
-        ctx.strokeStyle = "#7b3fd0";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(ecx, h.y + 1);
-        ctx.quadraticCurveTo(ecx + 4, h.y - 7, ecx + 8, h.y - 3);
-        ctx.stroke();
-      }
-
-      // からだ
-      fillBall(ecx, ecy, 15, angry ? "#e0a0ff" : "#e8c8ff", angry ? "#9a3fe0" : "#b784f5", angry ? "#5a1a9e" : "#7e4cc7");
-
-      // 目(ふだんはプレイヤーのほうを見る)
-      const lookX = Math.max(-1.5, Math.min(1.5, (player.x - h.x) / 60));
-      for (const side of [-1, 1]) {
-        const ex = ecx + side * 6;
-        const ey = ecy - 3;
-        ctx.fillStyle = "#fff";
-        ctx.beginPath();
-        ctx.ellipse(ex, ey, 4.2, angry ? 4 : 5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = angry ? "#d00000" : "#111";
-        ctx.beginPath();
-        ctx.arc(ex + lookX, ey + 0.5, angry ? 2.2 : 2.6, 0, Math.PI * 2);
-        ctx.fill();
-        if (!angry) {
-          ctx.fillStyle = "#fff";
-          ctx.beginPath();
-          ctx.arc(ex + lookX - 0.8, ey - 0.8, 0.9, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      if (angry) {
-        // おこったまゆ毛
-        ctx.strokeStyle = "#1a0033";
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(ecx - 11, ecy - 11); ctx.lineTo(ecx - 2, ecy - 6);
-        ctx.moveTo(ecx + 11, ecy - 11); ctx.lineTo(ecx + 2, ecy - 6);
-        ctx.stroke();
-        // 大きな口とキバ
-        ctx.fillStyle = "#3a0010";
-        ctx.beginPath();
-        ctx.ellipse(ecx, ecy + 8, 7, 4.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#fff";
-        ctx.beginPath();
-        ctx.moveTo(ecx - 5, ecy + 5); ctx.lineTo(ecx - 3, ecy + 10); ctx.lineTo(ecx - 1, ecy + 5);
-        ctx.moveTo(ecx + 1, ecy + 5); ctx.lineTo(ecx + 3, ecy + 10); ctx.lineTo(ecx + 5, ecy + 5);
-        ctx.fill();
-      } else {
-        // ニコニコ口とほっぺ
-        ctx.strokeStyle = "#2a0a4a";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(ecx, ecy + 4, 5, 0.2 * Math.PI, 0.8 * Math.PI);
-        ctx.stroke();
-        ctx.fillStyle = "rgba(255,120,170,0.5)";
-        ctx.beginPath();
-        ctx.ellipse(ecx - 11, ecy + 4, 3, 2, 0, 0, Math.PI * 2);
-        ctx.ellipse(ecx + 11, ecy + 4, 3, 2, 0, 0, Math.PI * 2);
-        ctx.fill();
+        // プレイヤーのほうを見る
+        const lookX = Math.max(-1.5, Math.min(1.5, (player.x - h.x) / 60));
+        drawCuteEnemy(ecx, h.y + h.h, lookX);
       }
     }
   }

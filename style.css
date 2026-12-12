@@ -19,12 +19,36 @@ h1 {
   color: #ccc;
 }
 
+/* BGMのON/OFFボタン */
+#btnBgm {
+  margin-left: 8px;
+  padding: 2px 10px;
+  font-size: 13px;
+  border: 1px solid #fff;
+  border-radius: 6px;
+  background: #444;
+  color: #fff;
+  cursor: pointer;
+}
+
+/* ひみつのコード入力欄 */
+#codeForm {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+#codeInput {
+  width: 130px;
+  padding: 2px 6px;
+  font-size: 16px;   /* 16px未満だと、スマホで勝手に拡大されてしまう */
+}
+
 /* ゲーム画面 */
 canvas {
   /* 画面の大きさに合わせて大きく表示(たて・よこどちらもはみ出さない) */
   display: block;
   margin: 0 auto;
-  width: min(100%, calc((100vh - 270px) * 16 / 9));
+  width: min(100%, calc((100vh - 305px) * 16 / 9));
   min-width: 320px;
   max-width: 1280px;
   height: auto;
@@ -45,42 +69,11 @@ canvas {
   box-sizing: border-box;
 }
 
-/* 丸いスティック(ゲームコントローラー風) */
-#stick {
-  position: relative;
-  width: 190px;
-  height: 190px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 40%, #555, #2a2a2a);
-  border: 4px solid #777;
-  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.7);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* 中心の目印(十字) */
-#stick::before,
-#stick::after {
-  content: "";
-  position: absolute;
-  background: rgba(255, 255, 255, 0.15);
-}
-#stick::before { left: 50%; top: 12px; bottom: 12px; width: 2px; }
-#stick::after { top: 50%; left: 12px; right: 12px; height: 2px; }
-
-/* 動く丸いつまみ */
-#stickKnob {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 82px;
-  height: 82px;
-  margin: -41px 0 0 -41px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ff8a8a, #d63a3a 70%);
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.5);
-  pointer-events: none;
+/* 左右の移動ボタン(2つを横にならべる) */
+#moveButtons {
+  display: flex;
+  gap: 8px;
+  touch-action: none;   /* すべらせたときに、画面がスクロールしないようにする */
 }
 
 #touchButtons button {
@@ -101,12 +94,26 @@ canvas {
   touch-action: manipulation;
 }
 
+/* せまいスマホでもはみ出さないように、画面のはばに合わせて大きさを変える */
+#touchButtons #btnLeft,
+#touchButtons #btnRight {
+  width: clamp(80px, 24vw, 120px);
+  min-width: 0;
+  height: clamp(80px, 24vw, 120px);
+  padding: 0;
+  font-size: 40px;
+  touch-action: none;
+  background: #3d8bff;
+  box-shadow: 0 6px 0 #1d55ad;
+}
+
 #touchButtons #btnJump {
-  width: 160px;
-  min-width: 160px;
-  height: 160px;
+  width: clamp(110px, 34vw, 160px);
+  min-width: 0;
+  height: clamp(110px, 34vw, 160px);
+  padding: 0;
   border-radius: 50%;
-  font-size: 28px;
+  font-size: clamp(20px, 6vw, 28px);
   white-space: nowrap;
   background: #ff5d8f;
   box-shadow: 0 6px 0 #b3254f;
